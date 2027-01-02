@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Button } from '@/shared/ui/button'
 import { isLeavingPage } from '@/shared/ui/leaving-page'
 import { showMessage } from '@/shared/undo/undo-store'
+import { useShownRefusal } from '../hooks/use-shown-refusal'
 import { pressEnd } from '../utils/press-end'
 import { CellInput } from './cell-input'
 
@@ -11,6 +12,8 @@ import { CellInput } from './cell-input'
  */
 export type CellRefusal =
   string | { reason: string; gone: string; offer?: { label: string; fix: () => CellAnswer } }
+
+const sentence = (refusal: CellRefusal) => (typeof refusal === 'object' ? refusal.gone : refusal)
 
 /** Undefined when it is saved. */
 export type CellAnswer = Promise<CellRefusal | undefined>
@@ -39,6 +42,7 @@ export function ProductCell({
 }: ProductCellProps) {
   const [typed, setTyped] = useState<string>()
   const [refusal, setRefusal] = useState<CellRefusal>()
+  const shownRefusalRef = useShownRefusal()
   const [fixing, setFixing] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const fixRef = useRef<HTMLButtonElement>(null)
@@ -48,7 +52,7 @@ export function ProductCell({
     const input = inputRef.current
     // The cell goes with its page, or went meanwhile, and the refused text with it.
     if (answer && (!input || isLeavingPage())) {
-      showMessage(typeof answer === 'object' ? answer.gone : answer)
+      showMessage(sentence(answer))
       return
     }
     // Letters typed while it was being saved stay, and the answer is not about them.
@@ -56,6 +60,7 @@ export function ProductCell({
       return
     }
     setRefusal(answer)
+    shownRefusalRef.current = answer && sentence(answer)
     if (!answer) {
       setTyped(undefined)
     }
@@ -65,6 +70,7 @@ export function ProductCell({
     if (typed === undefined) {
       return
     }
+    shownRefusalRef.current = undefined
     const answer = typed.trim() === stored ? undefined : await onSave(typed)
     // Only a reason that is not there yet moves what is below. With one shown, the press may be on the
     // button beside it, whose answer must come last.
@@ -76,6 +82,7 @@ export function ProductCell({
 
   async function takeOffer(text: string, fix: () => CellAnswer) {
     setFixing(true)
+    shownRefusalRef.current = undefined
     const answer = await fix()
     setFixing(false)
     // The button goes unless there is another offer, and must not take the keyboard with it.
@@ -100,6 +107,7 @@ export function ProductCell({
         onChange={(event) => {
           setTyped(event.target.value)
           setRefusal(undefined)
+          shownRefusalRef.current = undefined
         }}
         onBlur={() => void save()}
         onKeyDown={(event) => {
@@ -108,6 +116,7 @@ export function ProductCell({
           } else if (event.key === 'Escape') {
             setTyped(undefined)
             setRefusal(undefined)
+            shownRefusalRef.current = undefined
           }
         }}
         className={className}

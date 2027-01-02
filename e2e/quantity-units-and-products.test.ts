@@ -345,6 +345,19 @@ test('keeps what was typed in a cell of the products when a key opens another pa
   await prefix(page, 'i')
   await expect(unitCell).toHaveValue('')
 
+  // The palette leaves the cell as it opens, so the cell has its answer before the page goes.
+  await unitCell.fill('box')
+  await page.keyboard.press('Control+k')
+  await expect(page.getByRole('combobox', { name: 'Search commands' })).toBeFocused()
+  await expect(page.getByText('no unit', { exact: true })).toBeAttached()
+  await page.keyboard.type('wallets')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Wallets' })).toBeVisible()
+  await expect(
+    page.getByText('The usual unit and size “box” of Fanta was not saved: no unit.'),
+  ).toBeVisible()
+  await prefix(page, 'i')
+
   await unitCell.fill('pack')
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Create unit “pack”' }).click()

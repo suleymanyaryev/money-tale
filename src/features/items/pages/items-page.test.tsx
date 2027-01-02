@@ -551,6 +551,47 @@ describe('the products of an item', () => {
     },
   )
 
+  it.each([
+    ['Name of Laus', 'lays', 'Another product already has this name.'],
+    [
+      'Usual unit and size of Laus',
+      'crate',
+      'The usual unit and size “crate” of Laus was not saved: no unit.',
+    ],
+  ])(
+    'says why again when the page goes after %s was left, as with the palette',
+    async (label, text, why) => {
+      saveProduct.mockRejectedValue(new NameTakenError('Another product already has this name.'))
+      const user = userEvent.setup()
+      const { unmount } = render(<ItemsPage />)
+      await user.click(screen.getByRole('button', { name: /^potato/ }))
+      await user.clear(textbox(label))
+      await user.type(textbox(label), text)
+      await user.tab()
+      await screen.findByRole('alert')
+      expect(message()).toBeUndefined()
+
+      setLeavingPage(true)
+      unmount()
+      expect(message()).toEqual({ text: why })
+    },
+  )
+
+  it('says nothing when the page goes after a refused text was taken back', async () => {
+    saveProduct.mockRejectedValue(new NameTakenError('Another product already has this name.'))
+    const user = userEvent.setup()
+    const { unmount } = render(<ItemsPage />)
+    await user.click(screen.getByRole('button', { name: /^potato/ }))
+    await user.clear(textbox('Name of Laus'))
+    await user.type(textbox('Name of Laus'), 'lays{Enter}')
+    await screen.findByRole('alert')
+    await user.keyboard('{Escape}')
+
+    setLeavingPage(true)
+    unmount()
+    expect(message()).toBeUndefined()
+  })
+
   it('saves the usual unit and size, and refuses a size on a measure', async () => {
     const user = await openPotato()
     await user.type(textbox('Usual unit and size of Laus'), 'pack (0.5 kg)')

@@ -381,6 +381,19 @@ describe('leaving the row', () => {
     expect(queryRow()).toBeNull()
   })
 
+  it('for another page after the refusal was shown says it again in a message', async () => {
+    addProduct.mockRejectedValue(new NameTakenError('Another product already has this name.'))
+    const { user, unmount } = open()
+    await prefix(user, 'p')
+    await user.keyboard('Fanta{Enter}')
+    await screen.findByText('Another product already has this name.')
+    expect(message()).toBeUndefined()
+
+    setLeavingPage(true)
+    unmount()
+    expect(message()).toBe('Another product already has this name.')
+  })
+
   it('for a page that still loads says it too, with the row still there', async () => {
     addProduct.mockRejectedValue(new NameTakenError('Another product already has this name.'))
     const { user } = open()

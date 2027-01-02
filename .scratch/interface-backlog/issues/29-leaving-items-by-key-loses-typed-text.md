@@ -33,6 +33,7 @@ One thing differs from what was agreed: the message for the unit cell is not the
 
 - `src/app/use-leave-field-before-page.ts` listens to the router's `onBeforeNavigate`. When the path changes it sets `isLeavingPage()` (`src/shared/ui/leaving-page.ts`) and blurs `document.activeElement`. `onResolved` clears the flag.
 - The old page stays mounted until the next one is loaded, so a cell can't tell by being there. `product-cell.tsx` and `new-product-row.tsx` show the refusal with `showMessage` when `isLeavingPage()` or the input is gone.
+- The palette leaves the cell as it opens, so a refusal is already beside the cell when the page goes. `src/features/items/hooks/use-shown-refusal.ts` shows it as a message then. That holds for a reason shown before a click too.
 - `CellRefusal` is a sentence, or `{ reason, gone, offer? }` for a reason that only reads beside the cell. A message never has the "Create unit" button.
 - `start-new-item.ts` now always blurs the field with the keyboard.
 - Every field gets a blur on a path change. A slip field on Transactions (`keepsWhenLeft`) now ends its edit when you leave by key, as it does for a click.
