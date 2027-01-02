@@ -20,6 +20,7 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 ### Fixed
 
 - The products of an item, and the people and tags of a transaction, are in the Turkmen order, as the other lists are. Names that start with Ç, Ä, Ö, Ş, Ü, Ý, Ň or Ž came after Z. The CSV file lists people and tags in that order too.
+- The palette opened from a product's row on Items offers "Merge product", "Delete product" and "Move product". It offered "Merge item" there, which merged the whole item.
 
 ## [0.7.0] - 2027-01-02
 

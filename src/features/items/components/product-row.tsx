@@ -1,5 +1,6 @@
 import { GitMerge, MoveRight, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useCommandStore } from '@/shared/commands/commands'
 import { KeyPill } from '@/shared/commands/key-pill'
 import { useButtonCommand } from '@/shared/commands/use-button-command'
 import { unitText, type Unit, type UnitAndSize } from '@/shared/quantity/quantity'
@@ -50,8 +51,23 @@ export function ProductRow({
   const trashRef = useButtonCommand<HTMLButtonElement>(productDeleteKey, hasKeyboard && uses === 0)
   const keyboardProps = {
     onFocus: () => useFocusedProduct.setState({ focused: id }),
-    onBlur: () => leaveRow(id),
+    // The palette takes the keyboard from the row, and its commands are still for the product.
+    onBlur: () => {
+      if (!useCommandStore.getState().paletteOpen) {
+        leaveRow(id)
+      }
+    },
   }
+  // The row saw no blur, so it is left as the palette closes. The focus coming back takes it again.
+  useEffect(
+    () =>
+      useCommandStore.subscribe(({ paletteOpen }, was) => {
+        if (!paletteOpen && was.paletteOpen) {
+          leaveRow(id)
+        }
+      }),
+    [id],
+  )
   // A row that goes with the keyboard in it is not left first.
   useEffect(() => () => leaveRow(id), [id])
 

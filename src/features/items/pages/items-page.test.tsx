@@ -2,7 +2,8 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { useSyncExternalStore } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useShortcutListener } from '@/shared/commands/commands'
+import { CommandPalette } from '@/shared/commands/command-palette'
+import { useCommandStore, useShortcutListener } from '@/shared/commands/commands'
 import { IntegrityError, NameTakenError } from '@/shared/errors/integrity-error'
 import { usePaneCommands } from '@/shared/panes/pane-commands'
 import { useUndoStore } from '@/shared/undo/undo-store'
@@ -729,6 +730,134 @@ describe('the keys of a product and of its item', () => {
     await user.keyboard('{Control>}b{/Control}')
     expect(['Move Laus', 'Merge', 'Delete'].map((name) => lettersOf(name))).toEqual(['', 'M', 'X'])
     await user.keyboard('{Escape}')
+  })
+})
+
+function WithPalette() {
+  return (
+    <>
+      <WithItemKeys />
+      <CommandPalette />
+    </>
+  )
+}
+
+const paletteField = () => screen.findByRole('combobox', { name: 'Search commands' })
+const openPalette = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.keyboard('{Control>}k{/Control}')
+  return paletteField()
+}
+const offeredCommands = async (user: ReturnType<typeof userEvent.setup>) => {
+  await openPalette(user)
+  return screen.getAllByRole('option').map((option) => option.textContent)
+}
+const runInPalette = async (user: ReturnType<typeof userEvent.setup>, search: string) => {
+  await user.type(await openPalette(user), search)
+  await user.keyboard('{Enter}')
+}
+
+describe('the palette opened from the row of a product', () => {
+  beforeEach(() => {
+    stored.products = [product('lays', 'Lays', 'apple', 2), product('laus', 'Laus', 'apple')]
+    useChosenItem.setState({ chosen: 'apple' })
+    useCommandStore.setState({ paletteOpen: false })
+    deleteProduct.mockResolvedValue({ id: 'laus', name: 'Laus' })
+  })
+
+  it('offers the commands of the product, and not those of its item', async () => {
+    const user = userEvent.setup()
+    render(<WithPalette />)
+    await user.click(textbox('Name of Laus'))
+    const offers = await offeredCommands(user)
+    expect(offers).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^Merge product/),
+        expect.stringMatching(/^Delete product/),
+        expect.stringMatching(/^Move product/),
+      ]),
+    )
+    expect(offers.filter((title) => /(Merge|Delete) item/.test(title))).toEqual([])
+  })
+
+  it('offers no delete for a product that is used', async () => {
+    const user = userEvent.setup()
+    render(<WithPalette />)
+    await user.click(textbox('Name of Lays'))
+    const offers = await offeredCommands(user)
+    expect(offers.filter((title) => title.includes('Delete'))).toEqual([])
+    expect(offers.filter((title) => title.includes('Merge'))).toEqual([
+      expect.stringMatching(/^Merge product/),
+    ])
+  })
+
+  it('opens the target of the product for a merge and for a move', async () => {
+    const user = userEvent.setup()
+    render(<WithPalette />)
+    await user.click(textbox('Name of Laus'))
+    await runInPalette(user, 'merge')
+    await waitFor(() => expect(hasFocus(textbox('Merge “Laus” into'))).toBe(true))
+
+    await runInPalette(user, 'move')
+    await waitFor(() => expect(hasFocus(textbox('Move “Laus” to'))).toBe(true))
+  })
+
+  it('deletes the product, and not its item', async () => {
+    const user = userEvent.setup()
+    render(<WithPalette />)
+    await user.click(textbox('Name of Laus'))
+    await runInPalette(user, 'delete')
+    expect(deleteProduct).toHaveBeenCalledExactlyOnceWith('laus')
+    expect(deleteItem).not.toHaveBeenCalled()
+  })
+
+  it('leaves the keys with the product when it closes without a choice', async () => {
+    const user = userEvent.setup()
+    render(<WithPalette />)
+    await user.click(textbox('Name of Laus'))
+    await openPalette(user)
+    await user.keyboard('{Escape}')
+    // Nothing has the keyboard now, and the pane gives it back to the row at the next key.
+    await prefix(user, 'x')
+    expect(deleteProduct).toHaveBeenCalledExactlyOnceWith('laus')
+    expect(deleteItem).not.toHaveBeenCalled()
+  })
+
+  it('offers the commands of the item from its form, also after a row had the keyboard', async () => {
+    const user = userEvent.setup()
+    render(<WithPalette />)
+    await user.click(textbox('Name of Laus'))
+    await user.click(nameField())
+    const offers = await offeredCommands(user)
+    expect(offers).toEqual(expect.arrayContaining([expect.stringMatching(/^Merge item/)]))
+    expect(offers.filter((title) => title.includes('product'))).toEqual([
+      expect.stringMatching(/^New product/),
+    ])
+  })
+
+  it('offers a merge and a delete of an item from the list and from its form', async () => {
+    const user = userEvent.setup()
+    render(<WithPalette />)
+    const ofTheItem = [expect.stringMatching(/^Merge item/), expect.stringMatching(/^Delete item/)]
+    await user.click(screen.getByRole('button', { name: /^potato/ }))
+    expect(await offeredCommands(user)).toEqual(expect.arrayContaining(ofTheItem))
+    await user.keyboard('{Escape}')
+
+    await user.click(nameField())
+    expect(await offeredCommands(user)).toEqual(expect.arrayContaining(ofTheItem))
+  })
+
+  it('gives the keys to the item when it closes and the form is clicked', async () => {
+    deleteItem.mockResolvedValue({ id: 'apple', name: 'Apple' })
+    const user = userEvent.setup()
+    render(<WithPalette />)
+    await user.click(textbox('Name of Laus'))
+    await openPalette(user)
+    await user.keyboard('{Escape}')
+    // The row saw no blur: the palette had the keyboard, and nothing has it after Esc.
+    await user.click(nameField())
+    await prefix(user, 'x')
+    expect(deleteItem).toHaveBeenCalledExactlyOnceWith('apple')
+    expect(deleteProduct).not.toHaveBeenCalled()
   })
 })
 
