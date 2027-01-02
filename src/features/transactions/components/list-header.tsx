@@ -64,8 +64,11 @@ export function ListHeader({
           {/* Its right corner is beside that of Add. */}
           <KeyPill command="list-wallet" place="leftCorner" />
         </div>
-        <ScanButton />
-        <AddButton />
+        {/* One block of two halves once there is a "Scan". */}
+        <div className="flex *:not-first:rounded-l-none *:not-last:rounded-r-none">
+          <AddButton />
+          <ScanButton />
+        </div>
       </div>
       {searchLine}
       <div>
