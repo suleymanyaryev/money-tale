@@ -16,6 +16,8 @@
     "desktop:build": "tauri build",
     "release": "node scripts/release.ts",
     "demo:seed": "node scripts/demo-seed.ts",
+    "landing:build": "node scripts/landing.ts",
+    "landing:preview": "node scripts/landing.ts --serve",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "story:shot": "bun .storybook/story-shot.ts",

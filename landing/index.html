@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Money Tale: know what you bought, not just what you spent</title>
+    <meta
+      name="description"
+      content="A personal finance tracker for people who write down what they actually bought. Made for the keyboard, free and open source."
+    />
+    <meta property="og:title" content="Money Tale" />
+    <meta
+      property="og:description"
+      content="Know what you bought, not just what you spent. A personal finance tracker made for the keyboard, free and open source."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
+    <link
+      rel="preload"
+      href="onest-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="side">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="mark-on-dark.svg" />
+          <img class="mark" src="mark-color.svg" alt="Money Tale" width="56" height="56" />
+        </picture>
+        <h1>Know what you bought, not just what you spent.</h1>
+        <p class="lede">
+          A personal finance tracker for people who write down what they actually bought. Made for
+          the keyboard, free and open source. It runs in the browser, and on a Mac as an app.
+        </p>
+        <div class="actions">
+          <a class="btn btn-main" href="https://money-tale.pages.dev">Open the app</a>
+          <a
+            class="btn btn-quiet"
+            href="https://github.com/suleymanyaryev/money-tale/releases/latest"
+            >Download for Mac</a
+          >
+          <a class="btn btn-quiet" href="https://github.com/suleymanyaryev/money-tale"
+            >Source code</a
+          >
+        </div>
+        <nav aria-label="Sections">
+          <ul class="index">
+            <li>
+              <a href="#why"><span class="no">01</span> Why I built it</a>
+            </li>
+            <li>
+              <a href="#what"><span class="no">02</span> What it does about that</a>
+            </li>
+            <li>
+              <a href="#data"><span class="no">03</span> Where your data is</a>
+            </li>
+            <li>
+              <a href="#planned"><span class="no">04</span> Planned</a>
+            </li>
+            <li>
+              <a href="#before"><span class="no">05</span> Before you start</a>
+            </li>
+          </ul>
+        </nav>
+      </header>
+
+      <main class="receipt">
+        <p class="shop">Money Tale</p>
+
+        <section class="story" id="why">
+          <h2><span class="no">01</span> Why I built it</h2>
+          <p>
+            I do my accounting on a laptop, and I couldn't find a good app for that. The ones I
+            tried were either paid or missing what I need.
+          </p>
+          <p>
+            The one I used before had no keyboard shortcuts, so every transaction went in by hand,
+            click by click. When receipts piled up, clearing them took me almost two hours.
+          </p>
+          <p>
+            And even with a fast keyboard, typing out a receipt makes little sense when it's lying
+            right there, printed and clear. No app I tried could turn it into a transaction.
+          </p>
+          <p>
+            Those apps were also too basic for me. I record a receipt line by line, not as
+            "Groceries, −100". None of them knew what an item or a product is. But if I'm typing all
+            of that in anyway, the app should give something back: what things cost over time, and
+            where the money goes.
+          </p>
+          <p>
+            Most of them kept data on the device and synced it, and the sync often left my records
+            out of step between devices.
+          </p>
+          <p>
+            So I built my own, one I can shape from the ground up. It works for me, and it might
+            work for you.
+          </p>
+        </section>
+
+        <section id="what">
+          <h2><span class="no">02</span> What it does about that</h2>
+          <dl class="lines">
+            <div>
+              <dt>Everything by keyboard.</dt>
+              <dd>
+                Every page and action has a key. <kbd>Ctrl+B</kbd>, then <kbd>?</kbd> lists them
+                all. The mouse and touch work too.
+              </dd>
+            </div>
+            <div>
+              <dt>Fast entry.</dt>
+              <dd>Type a single line or a long receipt, with shop, quantities and products.</dd>
+            </div>
+            <div>
+              <dt>Receipt scanning.</dt>
+              <dd>
+                Take a photo, and the app fills in the shop, the date, the total and a row for each
+                line, read by an AI model with your own key. You check them beside the photo and
+                save.
+              </dd>
+            </div>
+            <div>
+              <dt>Items and products.</dt>
+              <dd>
+                A line you've entered before gets its item, product, category and unit from last
+                time.
+              </dd>
+            </div>
+            <div>
+              <dt>Price history.</dt>
+              <dd>What you paid for an item per kg, litre or piece, over time and by shop.</dd>
+            </div>
+            <div>
+              <dt>Reports.</dt>
+              <dd>
+                What you spent, earned and have left in a month or a year, compared with your usual.
+              </dd>
+            </div>
+          </dl>
+          <p class="also">
+            <strong>It also has</strong> wallets in several currencies with rates you set yourself,
+            transfers with fees, debts, refunds, a balance check, search and filters, backup and
+            restore, and CSV export.
+          </p>
+          <div class="shots">
+            <figure>
+              <picture>
+                <source
+                  media="(max-width: 600px) and (prefers-color-scheme: dark)"
+                  srcset="shots/transactions-small-dark.webp"
+                  width="800"
+                  height="415"
+                />
+                <source
+                  media="(max-width: 600px)"
+                  srcset="shots/transactions-small-light.webp"
+                  width="800"
+                  height="415"
+                />
+                <source
+                  media="(prefers-color-scheme: dark)"
+                  srcset="shots/transactions-dark.webp"
+                />
+                <img
+                  src="shots/transactions-light.webp"
+                  alt="A receipt being typed in Money Tale: four lines entered, each with its quantity, amount and category, and a fifth in the quick line with its fields filled in."
+                  width="1312"
+                  height="911"
+                  loading="lazy"
+                />
+              </picture>
+              <figcaption>Transactions: typing a receipt</figcaption>
+            </figure>
+            <figure>
+              <picture>
+                <source
+                  media="(max-width: 600px) and (prefers-color-scheme: dark)"
+                  srcset="shots/price-history-small-dark.webp"
+                  width="792"
+                  height="693"
+                />
+                <source
+                  media="(max-width: 600px)"
+                  srcset="shots/price-history-small-light.webp"
+                  width="792"
+                  height="693"
+                />
+                <source
+                  media="(prefers-color-scheme: dark)"
+                  srcset="shots/price-history-dark.webp"
+                />
+                <img
+                  src="shots/price-history-light.webp"
+                  alt="The price history of tomatoes in Money Tale: a chart of the price per kg over three months, with the last, lowest and highest price and where each was paid."
+                  width="1312"
+                  height="740"
+                  loading="lazy"
+                />
+              </picture>
+              <figcaption>Price history: an item over time</figcaption>
+            </figure>
+            <figure>
+              <picture>
+                <source
+                  media="(max-width: 600px) and (prefers-color-scheme: dark)"
+                  srcset="shots/reports-small-dark.webp"
+                  width="792"
+                  height="421"
+                />
+                <source
+                  media="(max-width: 600px)"
+                  srcset="shots/reports-small-light.webp"
+                  width="792"
+                  height="421"
+                />
+                <source media="(prefers-color-scheme: dark)" srcset="shots/reports-dark.webp" />
+                <img
+                  src="shots/reports-light.webp"
+                  alt="A month's report in Money Tale: each category with what it took, what it usually takes and the difference."
+                  width="1312"
+                  height="704"
+                  loading="lazy"
+                />
+              </picture>
+              <figcaption>Reports: a month against your usual</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section id="data">
+          <h2><span class="no">03</span> Where your data is</h2>
+          <p>
+            On your device: in your browser, or in the Mac app. There's no account and no server,
+            and the app works with no connection. A profile with a password is encrypted.
+          </p>
+          <p>
+            Scanning is the one thing that goes out: it sends the photo and the names of your items,
+            products, categories and shops to an AI model you choose, with your own key.
+          </p>
+        </section>
+
+        <section id="planned">
+          <h2><span class="no">04</span> Planned</h2>
+          <ul class="plain">
+            <li>
+              <strong>Sync between devices.</strong> Not built yet. Until then, a backup file moves
+              your data, also between the browser and the Mac app.
+            </li>
+          </ul>
+        </section>
+
+        <section id="before">
+          <h2><span class="no">05</span> Before you start</h2>
+          <ul class="plain">
+            <li>This is a personal project. I use it daily, but I can't promise support.</li>
+            <li>
+              Entering data is made for a laptop. It opens on a phone, but typing there is slower.
+            </li>
+            <li>
+              If you clear the browser's data without a backup, your records are gone. Back up
+              often.
+            </li>
+            <li>
+              The Mac app is for Macs with Apple Silicon. It has no Apple signature, so macOS blocks
+              the first open.
+              <a href="https://github.com/suleymanyaryev/money-tale#install-it">The README</a> says
+              how to allow it.
+            </li>
+          </ul>
+        </section>
+
+        <footer class="end">
+          <a class="btn btn-main" href="https://money-tale.pages.dev">Open the app</a>
+          <p>
+            Money Tale is open source, under the MIT licence.
+            <a href="https://github.com/suleymanyaryev/money-tale">Source code on GitHub</a>
+          </p>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>
