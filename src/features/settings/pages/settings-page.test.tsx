@@ -23,6 +23,7 @@ vi.mock('@/shared/desktop/is-desktop-app', () => ({
   get isDesktopApp() {
     return build.isDesktopApp
   },
+  isDevWindow: false,
 }))
 
 afterEach(() => {

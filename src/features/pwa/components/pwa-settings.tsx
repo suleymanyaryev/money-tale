@@ -9,6 +9,7 @@ import { usePwa } from '../stores/pwa'
 import { useStorage } from '../stores/storage'
 import { requestPersistentStorage } from '../utils/storage'
 import { PersistedStatus } from './persisted-status'
+import { VersionRow } from './version-row'
 
 interface PwaSettingsProps {
   /** A prop: nothing that `index.ts` reaches may read the database. */
@@ -43,7 +44,7 @@ export function PwaSettings({ createdAt, children }: PwaSettingsProps) {
           <SettingRow name="Works offline">{offlineReady ? 'Yes' : 'Not yet'}</SettingRow>
         </>
       )}
-      <SettingRow name="Version">{__APP_VERSION__}</SettingRow>
+      <VersionRow />
       {children}
     </SettingGroup>
   )

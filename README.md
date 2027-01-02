@@ -55,7 +55,20 @@ Set the endpoint up in Settings, under "Receipt scanning": its API style (Anthro
 
 ## The desktop app
 
-The same app in a window of its own, for macOS. There's no download yet, so you build it yourself. It needs Rust, which `mise install` gets in the version from `mise.toml`, and Xcode's command line tools (`xcode-select --install`).
+The same app in a window of its own, for macOS on Apple Silicon.
+
+### Install it
+
+1. Download `Money-Tale-<version>.dmg` from the [latest release](https://github.com/suleymanyaryev/money-tale/releases/latest).
+2. Open it and drag Money Tale to Applications.
+3. Open Money Tale. The app has no Apple signature, so macOS says it can't check it and doesn't open it. Press Done.
+4. Open System Settings, Privacy & Security, scroll down to "Money Tale was blocked" and press Open Anyway. macOS asks once more, then remembers.
+
+After that the app updates itself: when a new version is out it says so at the start, and "Install and restart" gets it. Settings has "Check for updates" too. Your data stays. macOS may ask again for access to Documents, where the automatic backups go.
+
+### Build it
+
+It needs Rust, which `mise install` gets in the version from `mise.toml`, and Xcode's command line tools (`xcode-select --install`).
 
 ```sh
 pnpm desktop:build   # builds "src-tauri/target/release/bundle/macos/Money Tale.app"
@@ -63,11 +76,12 @@ open "src-tauri/target/release/bundle/macos/Money Tale.app"
 pnpm desktop         # the dev window, with its own data
 ```
 
-To keep the app, copy it to Applications. It's not signed and doesn't update itself: for a new version, build it again and replace the old app. Your data stays.
+To keep that app, copy it to Applications.
 
-What it does that the web app doesn't:
+### What it adds
 
 - **Automatic backups.** Ten minutes after the last change, on Exit and when the window closes, it writes a backup of the open profile. It keeps one file for each day, the newest 30, protected with the profile's password if it has one.
+- **A backup before an update.** When a new version has to change your stored data, it first saves the profile as it was, as `money-tale-before-update-<version>.json` beside the automatic backups.
 - **Scanning with any endpoint.** It also reaches the services that refuse calls from a browser.
 
 Where it keeps things:

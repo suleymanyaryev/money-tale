@@ -1,7 +1,12 @@
 import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { holdProfile, profileOfTab, ProfilesPage } from '@/features/profiles'
-import { registerServiceWorker, requestPersistentStorage } from '@/features/pwa'
+import {
+  checkForDesktopUpdateAtStart,
+  DesktopUpdateMessage,
+  registerServiceWorker,
+  requestPersistentStorage,
+} from '@/features/pwa'
 import { listenForWindowClose } from '@/shared/desktop/before-window-closes'
 import { clearTabProfile, tabProfile } from '@/shared/profile/tab-profile'
 import { isDesktopApp } from '@/shared/desktop/is-desktop-app'
@@ -17,7 +22,17 @@ function showChoice() {
     clearTabProfile()
     history.replaceState(null, '', '/')
   }
-  show(<ProfilesPage />)
+  show(
+    <>
+      <ProfilesPage />
+      {isDesktopApp && (
+        // Where the app shell has its messages, as no profile is open to show it there.
+        <div className="fixed inset-x-4 bottom-4 z-30 mx-auto max-w-md lg:inset-x-auto lg:right-4 lg:mx-0 lg:w-md">
+          <DesktopUpdateMessage />
+        </div>
+      )}
+    </>,
+  )
 }
 
 const profile = profileOfTab()
@@ -38,6 +53,7 @@ if (profile) {
 
 if (isDesktopApp) {
   listenForWindowClose()
+  checkForDesktopUpdateAtStart()
 } else {
   void requestPersistentStorage()
   if (import.meta.env.PROD) {

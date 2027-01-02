@@ -33,12 +33,15 @@ const takenFolderKey = 'automatic-backup-taken-folder'
 // The automatic mark while its file is being written. It counts as on, as anything but '0' does.
 const writing = 'writing'
 
+/** The one from before an update is an extra file: it sets no mark and is not the last backup. */
+export type BackupKind = 'manual' | 'automatic' | 'before-update'
+
 /**
  * One write reads the tables and sets the flag, so the file is one moment of the data, and a
  * change that the file lacks is noted again after it. An automatic backup turns no flag off until
  * its file is written, so that it is still due if the app ends during the write.
  */
-export function takeBackupData(kind: 'manual' | 'automatic' = 'manual') {
+export function takeBackupData(kind: BackupKind = 'manual') {
   return powerSync.writeTransaction(async (tx) => {
     const tables: BackupData['tables'] = {}
     for (const { viewName } of backupTables) {
@@ -47,7 +50,7 @@ export function takeBackupData(kind: 'manual' | 'automatic' = 'manual') {
     const wasChanged = (await readSetting(tx, changedKey)) === '1'
     if (kind === 'manual') {
       await writeSetting(tx, changedKey, '0')
-    } else {
+    } else if (kind === 'automatic') {
       await writeSetting(tx, automaticChangedKey, writing)
     }
     return { databaseVersion: await readVersion(tx), tables, wasChanged }

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Named } from '@/shared/names/named'
-import { DatabaseTooNewError, migrations, runMigrations, type Migration } from './migrations'
+import {
+  DatabaseTooNewError,
+  migrations,
+  needsMigration,
+  runMigrations,
+  type Migration,
+} from './migrations'
 import { testDb } from './test-db'
 
 const meta = async (tx: ReturnType<typeof testDb>, id: string) => {
@@ -185,5 +191,24 @@ describe('runMigrations', () => {
   it('has released versions in rising order', () => {
     const versions = migrations.map((migration) => migration.version)
     expect(versions).toEqual([...new Set(versions)].toSorted((a, b) => a - b))
+  })
+})
+
+describe('whether opening changes the stored data', () => {
+  const before = migrations.slice(0, -1)
+
+  it('is so for a new database and for one at an earlier version', async () => {
+    const tx = testDb()
+    expect(await needsMigration(tx)).toBe(true)
+
+    await runMigrations(tx, before)
+    expect(await needsMigration(tx)).toBe(true)
+  })
+
+  it('is not so at the latest version, nor for data that a newer app saved', async () => {
+    const tx = testDb()
+    await runMigrations(tx)
+    expect(await needsMigration(tx)).toBe(false)
+    expect(await needsMigration(tx, before)).toBe(false)
   })
 })
