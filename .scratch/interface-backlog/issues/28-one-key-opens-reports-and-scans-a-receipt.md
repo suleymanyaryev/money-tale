@@ -4,7 +4,7 @@
 
 **Category:** bug
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** None
 
@@ -20,9 +20,13 @@ Found while building the price history. It shipped in 0.3.0. The user chose `M`.
 
 ## Acceptance criteria
 
-- [ ] `prefix f` opens Reports from every page, Transactions too
-- [ ] `prefix m` on Transactions scans a receipt, and nothing else there uses it, also while a receipt or a proposal is open
-- [ ] A test fails when a page's command has the key of a section
-- [ ] The palette, the shortcuts dialog, the docs and the e2e tests name the new key
-- [ ] `pnpm e2e` passes
-- [ ] `CHANGELOG.md` has a line under Changed
+- [x] `prefix f` opens Reports from every page, Transactions too
+- [x] `prefix m` on Transactions scans a receipt, and nothing else there uses it, also while a receipt or a proposal is open
+- [x] A test fails when a page's command has the key of a section
+- [x] The palette, the shortcuts dialog, the docs and the e2e tests name the new key
+- [x] `pnpm e2e` passes
+- [x] `CHANGELOG.md` has a line under Changed
+
+## Answer
+
+Built as GitHub issue #115. `scan-receipt` is on `prefix m`. `src/app/shortcuts-dialog.test.tsx` has the test "gives no command the key that opens a section". The docs named no key for the scan, so only `CHANGELOG.md` changed. `pnpm check` and `pnpm build && pnpm e2e` passed (73 passed, 1 skipped).

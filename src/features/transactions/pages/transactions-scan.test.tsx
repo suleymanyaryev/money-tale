@@ -84,7 +84,7 @@ async function choose(files = [photo]) {
 /** Until the reader has the photo. */
 async function start(user: User) {
   const before = scans.length
-  await user.keyboard(`${prefix}f`)
+  await user.keyboard(`${prefix}m`)
   await choose()
   await waitFor(() => expect(scans).toHaveLength(before + 1))
 }
@@ -99,7 +99,7 @@ describe('"Scan a receipt"', () => {
   it('says that no endpoint is set and offers Settings, also for one that is not tested', async () => {
     setEndpoint({ ...endpoint, imageTest: null })
     const { user, router } = await open()
-    await user.keyboard(`${prefix}f`)
+    await user.keyboard(`${prefix}m`)
 
     expect(choosers).toHaveLength(0)
     expect(messageText()).toBe('No scanning endpoint is set.')
@@ -112,20 +112,20 @@ describe('"Scan a receipt"', () => {
   it('waits for the database before it says anything about the endpoint', async () => {
     stored.isEndpointLate = true
     const { user } = await open()
-    await user.keyboard(`${prefix}f`)
+    await user.keyboard(`${prefix}m`)
     expect(usable()).not.toContain('scan-receipt')
     expect(messageText()).toBeUndefined()
 
     stored.isEndpointLate = false
     act(() => setEndpoint(endpoint))
-    await user.keyboard(`${prefix}f`)
+    await user.keyboard(`${prefix}m`)
     expect(choosers).toHaveLength(1)
   })
 
   it('cannot run without an active wallet', async () => {
     stored.hasNoWallet = true
     const { user } = await open()
-    await user.keyboard(`${prefix}f`)
+    await user.keyboard(`${prefix}m`)
 
     expect(usable()).not.toContain('scan-receipt')
     expect(choosers).toHaveLength(0)
@@ -134,7 +134,7 @@ describe('"Scan a receipt"', () => {
 
   it('opens a new chooser for images each time, and a cancelled one changes nothing', async () => {
     const { user } = await open()
-    await user.keyboard(`${prefix}f`)
+    await user.keyboard(`${prefix}m`)
     const [chooser] = choosers
     expect(chooser).toMatchObject({ type: 'file', accept: 'image/*', multiple: true, hidden: true })
     expect(chooser!.isConnected).toBe(true)
@@ -143,7 +143,7 @@ describe('"Scan a receipt"', () => {
     expect(state()).toBeUndefined()
     expect(closeReceipt).not.toHaveBeenCalled()
 
-    await user.keyboard(`${prefix}f`)
+    await user.keyboard(`${prefix}m`)
     expect(choosers[1]).not.toBe(chooser)
   })
 
@@ -244,7 +244,7 @@ describe('a running scan', () => {
     const { user } = await open()
     const closing = held<undefined>()
     vi.mocked(closeReceipt).mockReturnValue(closing.promise)
-    await user.keyboard(`${prefix}f`)
+    await user.keyboard(`${prefix}m`)
     await choose()
 
     await waitFor(() => expect(state()).toBe('running'))
@@ -546,7 +546,7 @@ async function accept(user: User) {
 
 /** Opens the question about several files. */
 async function chooseSeveral(user: User, ...names: string[]) {
-  await user.keyboard(`${prefix}f`)
+  await user.keyboard(`${prefix}m`)
   await choose(files(...names))
   await waitFor(() => expect(question()).toBeTruthy())
   await waitFor(() =>
@@ -627,7 +627,7 @@ describe('several chosen files', () => {
       const { user } = await open()
       await user.keyboard('{Alt>}r{/Alt}')
       await waitFor(() => expect(useGrid.getState().selected).toBeTruthy())
-      await user.keyboard(['{Enter}Milk', prefix, 'f'].join(''))
+      await user.keyboard(['{Enter}Milk', prefix, 'm'].join(''))
       await choose(files(...names))
       if (names.length > 1) {
         await waitFor(() => expect(question()).toBeTruthy())
@@ -756,7 +756,7 @@ describe('the queue', () => {
     await read(0)
     await waitFor(() => expect(hasFocus(firstItem())).toBe(true))
     vi.mocked(closeReceipt).mockClear()
-    await user.keyboard(`${prefix}f`)
+    await user.keyboard(`${prefix}m`)
     await choose(files('3.jpg'))
 
     await waitFor(() => expect(scans).toHaveLength(3))
