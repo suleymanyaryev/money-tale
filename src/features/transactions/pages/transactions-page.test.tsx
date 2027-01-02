@@ -2169,7 +2169,7 @@ describe('people', () => {
 
     await user.type(quickLine(), '@wife @my_son 20')
 
-    expect(cell('People')).toEqual(['@Wife @My_son', 'typed'])
+    expect(cell('People')).toEqual(['@My_son @Wife', 'typed'])
     expect(box().getByText('ready, Enter saves')).toBeTruthy()
   })
 
@@ -2277,14 +2277,14 @@ describe('people', () => {
       expect.objectContaining({ personIds: ['wife', 'my-son'] }),
     )
     const card = screen.getByRole('region', { name: 'Today 18 December 2026' })
-    expect(within(card).getByText('@Wife @My_son · Cash')).toBeTruthy()
+    expect(within(card).getByText('@My_son @Wife · Cash')).toBeTruthy()
     expect(
-      within(screen.getByRole('grid', { name: 'Just entered' })).getByText('@Wife @My_son'),
+      within(screen.getByRole('grid', { name: 'Just entered' })).getByText('@My_son @Wife'),
     ).toBeTruthy()
 
     await user.click(within(card).getByRole('button'))
-    expect(within(valueOf('People')).getByText('@Wife @My_son')).toBeTruthy()
-    expect(within(pane()).getByText('20.00 /Taxi $Cash @Wife @My_son date:2026-12-18')).toBeTruthy()
+    expect(within(valueOf('People')).getByText('@My_son @Wife')).toBeTruthy()
+    expect(within(pane()).getByText('20.00 /Taxi $Cash @My_son @Wife date:2026-12-18')).toBeTruthy()
   })
 })
 
@@ -2368,15 +2368,15 @@ describe('tags', () => {
       expect.objectContaining({ personIds: ['wife', 'my-son'], tagIds: ['home-ag', 'gift'] }),
     )
     const card = screen.getByRole('region', { name: 'Today 18 December 2026' })
-    expect(within(card).getByText('@Wife @My_son · #home-ag #gift · Cash')).toBeTruthy()
+    expect(within(card).getByText('@My_son @Wife · #gift #home-ag · Cash')).toBeTruthy()
     expect(
-      within(screen.getByRole('grid', { name: 'Just entered' })).getByText('#home-ag #gift'),
+      within(screen.getByRole('grid', { name: 'Just entered' })).getByText('#gift #home-ag'),
     ).toBeTruthy()
 
     await user.click(within(card).getByRole('button'))
-    expect(within(valueOf('Tags')).getByText('#home-ag #gift')).toBeTruthy()
+    expect(within(valueOf('Tags')).getByText('#gift #home-ag')).toBeTruthy()
     expect(
-      within(pane()).getByText('20.00 /Taxi $Cash @Wife @My_son #home-ag #gift date:2026-12-18'),
+      within(pane()).getByText('20.00 /Taxi $Cash @My_son @Wife #gift #home-ag date:2026-12-18'),
     ).toBeTruthy()
   })
 })
@@ -4048,7 +4048,7 @@ describe('a narrow grid', () => {
 
     it.each([
       ['Tags', 700, ' #home-ag', { tagIds: ['gift', 'home-ag'] }, '@Wife'],
-      ['People', 500, ' @my_son', { personIds: ['wife', 'my-son'] }, '@Wife @My_son'],
+      ['People', 500, ' @my_son', { personIds: ['wife', 'my-son'] }, '@My_son @Wife'],
     ])(
       'keeps what is typed in %s when it folds, and goes on in More',
       async (title, width, typed, change, inRow) => {
@@ -4875,7 +4875,7 @@ describe('the grid', () => {
     await user.keyboard('{Enter}')
     expect(screen.getByRole('textbox', { name: 'Edit people' })).toHaveProperty(
       'value',
-      '@Wife @My_son',
+      '@My_son @Wife',
     )
     await user.keyboard('@wife{Enter}')
     expect(changeTransaction).toHaveBeenLastCalledWith('t2', { personIds: ['wife'] })

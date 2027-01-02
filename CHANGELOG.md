@@ -17,6 +17,10 @@ Versions follow [Semantic Versioning](https://semver.org/), applied to the produ
 
 ## [Unreleased]
 
+### Fixed
+
+- The products of an item, and the people and tags of a transaction, are in the Turkmen order, as the other lists are. Names that start with Ç, Ä, Ö, Ş, Ü, Ý, Ň or Ž came after Z. The CSV file lists people and tags in that order too.
+
 ## [0.7.0] - 2027-01-02
 
 ### Added

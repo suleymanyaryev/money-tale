@@ -81,7 +81,7 @@ export const Filled = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('textbox', { name: 'Shop' })).toHaveValue('Ak gaya')
     await expect(canvas.getByRole('textbox', { name: 'Tags' })).toHaveValue('#home-ag')
-    await expect(canvas.getByRole('textbox', { name: 'People' })).toHaveValue('@Wife @Son')
+    await expect(canvas.getByRole('textbox', { name: 'People' })).toHaveValue('@Son @Wife')
     await expect(canvas.getByRole('textbox', { name: 'Event' })).toHaveValue('^Ramadan_2026')
     await expect(canvas.getByText('no printed total')).toBeVisible()
   },

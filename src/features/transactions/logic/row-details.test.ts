@@ -25,7 +25,7 @@ describe('the smaller line of a day-card row', () => {
   it('puts the people, tags, event and period between the category and the note', () => {
     expect(
       rowDetails(row, { categoryName: 'Sweets', people, tags, events, walletName: 'Cash' }),
-    ).toBe('Sweets · @Wife @Son · #home-ag #gift · ^Renovation · Jun – Nov 2026 · airport · Cash')
+    ).toBe('Sweets · @Son @Wife · #gift #home-ag · ^Renovation · Jun – Nov 2026 · airport · Cash')
   })
 
   it('names the original amount before the note, unsigned', () => {
@@ -35,7 +35,7 @@ describe('the smaller line of a day-card row', () => {
         { categoryName: undefined, people, tags, events, walletName: 'Cash' },
       ),
     ).toBe(
-      '@Wife @Son · #home-ag #gift · ^Renovation · Jun – Nov 2026 · orig 50.00 USD · airport · Cash',
+      '@Son @Wife · #gift #home-ag · ^Renovation · Jun – Nov 2026 · orig 50.00 USD · airport · Cash',
     )
   })
 
