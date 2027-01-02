@@ -27,3 +27,9 @@ export function useReadyEndpoint() {
         : showMessage(noEndpointReason, () => navigate({ to: '/settings' }), 'Open Settings')
   }, [isRead, navigate, value])
 }
+
+/** Whether a scan can start. False until the database has answered. */
+export function useCanScan() {
+  const rows = useLiveQuery(scanningEndpointQuery)
+  return rows !== undefined && isReadyToScan(readEndpoint(rows[0]?.value))
+}

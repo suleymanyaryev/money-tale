@@ -25,7 +25,7 @@ import { cn } from '@/shared/lib/cn'
 import { Panes } from '@/shared/panes/panes'
 import { placeMessageHere } from '@/shared/undo/undo-store'
 import { AdvancedSearchPane } from '../components/advanced-search-pane'
-import { FilesDialog } from '../components/files-dialog'
+import { ScanDialog } from '../components/scan-dialog'
 import { BackToList } from '../components/back-to-list'
 import { ChosenPane } from '../components/chosen-pane'
 import { EnteringPlace } from '../components/entering-place'
@@ -308,7 +308,7 @@ export function TransactionsPage() {
           />
         )}
       </div>
-      <FilesDialog />
+      <ScanDialog />
     </Panes>
   )
 }
